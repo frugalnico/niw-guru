@@ -288,10 +288,10 @@ class PipelineContracts(unittest.TestCase):
         self.assertTrue(self.marker.exists(), result.stderr)
         self.assertNotEqual(result.returncode, 0, "No deliverables, but successful exit")
 
-    def locate(self, quote):
+    def locate(self, quote, extraction=None):
         # This fixture tests matching logic, not PDF parsing (covered separately).
         self.tool("pdfinfo", 'echo "Pages: 1"\n')
-        self.tool("pdftotext", 'echo "one two three four five six seven eight nine ten eleven twelve real ending"\n')
+        self.tool("pdftotext", extraction or 'echo "one two three four five six seven eight nine ten eleven twelve real ending"\n')
         pdf = self.work / "mock.pdf"
         pdf.write_bytes(b"%PDF mocked extraction fixture\n")
         result = subprocess.run(
@@ -308,11 +308,25 @@ class PipelineContracts(unittest.TestCase):
     def test_unrelated_quote_is_not_found(self):
         self.assertEqual(self.locate("This phrase never appears in the source"), "not-found")
 
-    @known_defect
     def test_altered_quote_tail_cannot_return_verified_page(self):
         result = self.locate(
             "one two three four five six seven eight nine ten eleven twelve fabricated ending")
         self.assertFalse(result.isdigit(), "Prefix-only match is indistinguishable from full match")
+
+    def test_quote_normalization_preserves_full_match(self):
+        self.assertEqual(self.locate("ONE, two\nthree four!"), "1")
+
+    def test_partial_words_do_not_match(self):
+        for quote in ("ending invented", "endingly", "ding", "on"):
+            with self.subTest(quote=quote):
+                self.assertEqual(self.locate(quote), "not-found")
+
+    def test_punctuation_only_quote_does_not_match(self):
+        self.assertEqual(self.locate("... !!!"), "not-found")
+
+    def test_failed_extraction_does_not_verify_partial_output(self):
+        self.assertEqual(self.locate("one two", 'echo "one two"; exit 1\n'), "not-found")
+
 
 
 if __name__ == "__main__":

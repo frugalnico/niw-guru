@@ -37,10 +37,13 @@ Path safety now has passing regression coverage for overlap, traversal, symlinks
 runs, relative paths, missing arguments, and required pipeline files. Python 3.8+ is also a
 runtime requirement for the launcher's path validation helper.
 
-`test_regressions.py` records two outstanding bugs as `expected failure` results:
+`test_regressions.py` records one outstanding bug as `expected failure` results:
 
 - A successful model process with missing deliverables still returns success.
-- A quote with an altered ending can return a page based only on its first 12 words.
+
+Full-quote matching now rejects altered endings, partial-word matches, punctuation-only
+queries, and text emitted by failed extraction. Normalized case, whitespace, and punctuation
+remain supported; this is a locator, not verbatim quotation certification.
 
 These results are **not passes** and do not mean the bugs are fixed. To run all contracts as
 ordinary failing tests while implementing fixes:

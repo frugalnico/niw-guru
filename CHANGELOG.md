@@ -7,6 +7,8 @@ All notable changes to niw-guru are documented here. The format is based on
 ## [Unreleased]
 
 ### Fixed
+- Require full normalized quotes on whole-word boundaries; reject prefix-only matches and
+  output from failed PDF extraction.
 - Validate canonical source/output paths before writing, reject traversal and pre-existing
   run paths (including symlinks), and reserve new runs with exclusive directory creation.
 - Resolve relative output paths before changing working directory; validate option values
@@ -18,8 +20,8 @@ All notable changes to niw-guru are documented here. The format is based on
 
 ### Tests
 - Add isolated launcher and quote-matching contracts using synthetic evidence and fake tools.
-  Two remaining evidence/completion bugs are explicit expected failures, with a strict mode
-  for fixes. Path-safety contracts now pass.
+  The remaining incomplete-run bug is an explicit expected failure, with a strict mode
+  for fixes. Path-safety and full-quote contracts now pass.
 
 ### Added
 - **`partial_petition_letter_draft.md`** — a fourth deliverable produced by the same one command.
