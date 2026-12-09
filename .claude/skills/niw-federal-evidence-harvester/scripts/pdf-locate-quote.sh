@@ -24,7 +24,7 @@ fi
 if ! command -v pdftotext >/dev/null 2>&1 || ! command -v pdfinfo >/dev/null 2>&1; then
   echo "no-pdftotext"; exit 0
 fi
-if ! head -c 5 "$PDF" 2>/dev/null | grep -q '%PDF'; then
+if ! head -c 5 "$PDF" 2>/dev/null | grep '%PDF' >/dev/null; then
   echo "not-a-pdf"; exit 0
 fi
 

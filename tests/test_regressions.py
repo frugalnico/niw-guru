@@ -1,24 +1,17 @@
-"""Offline contracts; known bugs are explicit expected failures until fixed.
+"""Offline contracts using synthetic evidence and an isolated tool PATH."""
 
-Set NIW_STRICT_REGRESSIONS=1 to make the known bugs fail the command.
-All executions use temporary synthetic evidence and an isolated tool PATH.
-"""
-
-import os
 from pathlib import Path
+import importlib.util
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 BASH = shutil.which("bash")
-known_defect = (
-    (lambda test: test)
-    if os.environ.get("NIW_STRICT_REGRESSIONS") == "1"
-    else unittest.expectedFailure
-)
+
 
 
 class PipelineContracts(unittest.TestCase):
@@ -38,6 +31,7 @@ class PipelineContracts(unittest.TestCase):
         self.project = self.work / "project"
         (self.project / "src").mkdir(parents=True)
         shutil.copyfile(ROOT / "src/prepare-run.py", self.project / "src/prepare-run.py")
+        shutil.copyfile(ROOT / "src/validate-run.py", self.project / "src/validate-run.py")
         for relative in (
             ".claude/commands/niw-run.md",
             ".claude/skills/document-summary-arrangement/SKILL.md",
@@ -73,8 +67,14 @@ class PipelineContracts(unittest.TestCase):
         path.write_text("#!/bin/sh\n" + body)
         path.chmod(0o755)
 
-    def fake_claude(self, status=0):
-        self.tool("claude", f': > "$NIW_TEST_MARKER"\nexit {status}\n')
+    def fake_claude(self, status=0, complete=True, extra=""):
+        # Derive the run path from the launcher's explicit --add-dir arguments.
+        body = 'printf "%s\\n" "$@" > "$NIW_TEST_MARKER"\n'
+        if complete:
+            body += 'while [ "$#" -gt 0 ]; do if [ "$1" = --add-dir ]; then shift; run="$1"; fi; shift; done\n'
+            body += 'for f in petitioner_profile.md national_importance_quotes.md future_endeavors.md partial_petition_letter_draft.md RUN_SUMMARY.md; do echo "Synthetic output" > "$run/$f"; done\n'
+            body += 'echo "Synthetic evidence" > "$run/federal_documents/source.txt"\n'
+        self.tool("claude", body + extra + f"\nexit {status}\n")
 
     def launch(self, *args, output=None, name="run"):
         return subprocess.run(
@@ -124,7 +124,7 @@ class PipelineContracts(unittest.TestCase):
         self.assertIn("source directory is empty", result.stderr)
 
     def test_claude_failure_is_propagated(self):
-        self.fake_claude(7)
+        self.fake_claude(7, complete=False)
         result = self.launch()
         self.assertTrue(self.marker.exists(), result.stderr)
         self.assertEqual(result.returncode, 7, result.stderr)
@@ -209,7 +209,7 @@ class PipelineContracts(unittest.TestCase):
                     self.assertFalse(self.output.exists())
 
     def test_relative_output_is_absolute_in_prompt_and_environment(self):
-        self.tool("claude", 'printf "%s\\n" "$@" > "$NIW_TEST_MARKER"\n')
+        self.fake_claude()
         result = self.launch(output="relative output", name="run with spaces")
         self.assertEqual(result.returncode, 0, result.stderr)
         run = self.work.resolve() / "relative output" / "run with spaces"
@@ -281,12 +281,71 @@ class PipelineContracts(unittest.TestCase):
                     process.kill()
                 process.communicate()
 
-    @known_defect
     def test_missing_deliverables_cannot_report_success(self):
-        self.fake_claude()
+        self.fake_claude(complete=False)
         result = self.launch()
         self.assertTrue(self.marker.exists(), result.stderr)
         self.assertNotEqual(result.returncode, 0, "No deliverables, but successful exit")
+
+    def test_complete_run_succeeds(self):
+        self.fake_claude()
+        self.assertEqual(self.launch().returncode, 0)
+
+    def test_empty_deliverable_fails(self):
+        self.fake_claude(extra='printf " \n\t" > "$run/future_endeavors.md"')
+        result = self.launch()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("future_endeavors.md", result.stderr)
+
+    def test_each_required_output_is_checked(self):
+        for index, filename in enumerate(("petitioner_profile.md", "national_importance_quotes.md",
+                                         "future_endeavors.md", "partial_petition_letter_draft.md", "RUN_SUMMARY.md")):
+            with self.subTest(filename=filename):
+                self.fake_claude(extra=f': > "$run/{filename}"')
+                result = self.launch(name=f"case-{index}")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(filename, result.stderr)
+
+    def test_empty_evidence_fails(self):
+        self.fake_claude(extra=': > "$run/federal_documents/source.txt"')
+        self.assertEqual(self.launch().returncode, 1)
+
+    def test_failure_status_preserved_with_complete_outputs(self):
+        self.fake_claude(status=42)
+        self.assertEqual(self.launch().returncode, 42)
+
+    def test_validator_rejects_links_and_invalid_evidence(self):
+        spec = importlib.util.spec_from_file_location("validate_run", ROOT / "src/validate-run.py")
+        module = importlib.util.module_from_spec(spec)
+        previous = sys.dont_write_bytecode
+        try:
+            sys.dont_write_bytecode = True
+            spec.loader.exec_module(module)
+        finally:
+            sys.dont_write_bytecode = previous
+        run = self.work / "validation"
+        run.mkdir()
+        for name in module.REQUIRED:
+            (run / name).write_text("Synthetic content")
+        evidence = run / "federal_documents"
+        evidence.mkdir()
+        pdf = evidence / "source.pdf"
+        pdf.write_text("HTML pretending to be PDF")
+        self.assertTrue(module.validate(run))
+        pdf.write_bytes(b"%PDF-1.4 synthetic header")
+        self.assertEqual(module.validate(run), [])
+        target = run / "future_endeavors.md"
+        target.unlink()
+        target.symlink_to(self.source / "cv.txt")
+        self.assertTrue(module.validate(run))
+        target.unlink()
+        target.mkdir()
+        self.assertTrue(module.validate(run))
+        target.rmdir()
+        target.write_text("Synthetic content")
+        pdf.unlink()
+        (evidence / "source.txt").symlink_to(self.source / "cv.txt")
+        self.assertTrue(module.validate(run))
 
     def locate(self, quote, extraction=None):
         # This fixture tests matching logic, not PDF parsing (covered separately).

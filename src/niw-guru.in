@@ -159,6 +159,7 @@ RUN_DIR="$(python3 "$PROJECT_ROOT/src/prepare-run.py" -- "$SRC" "$OUT_DIR" "$RUN
 # Dry-run needs no installed skills; actual runs fail before creating output.
 if [[ $DRY_RUN -eq 0 ]]; then
   for required in \
+    src/validate-run.py \
     .claude/commands/niw-run.md \
     .claude/skills/document-summary-arrangement/SKILL.md \
     .claude/skills/document-summary-arrangement/scripts/scan-collection.sh \
@@ -195,7 +196,9 @@ Work autonomously to completion without asking the user questions; make reasonab
 clearly-stated assumptions when information is missing and record them in
 RUN_SUMMARY.md. The run is complete only when all four deliverables exist under
 RUN_DIR: federal_documents/ (with downloaded PDFs), national_importance_quotes.md,
-future_endeavors.md, and partial_petition_letter_draft.md, plus RUN_SUMMARY.md.
+future_endeavors.md, and partial_petition_letter_draft.md, plus petitioner_profile.md
+and RUN_SUMMARY.md. All Markdown outputs must contain
+non-whitespace content and federal_documents/ must contain a nonempty PDF or TXT download.
 EOF
 
 # ---------------------------------------------------------------------------
@@ -253,9 +256,12 @@ echo "==============================================================="
 if [[ $STATUS -ne 0 ]]; then
   err "claude exited with status $STATUS — the run may be incomplete. See output below."
 fi
+if ! python3 "$PROJECT_ROOT/src/validate-run.py" "$RUN_DIR"; then
+  if [[ $STATUS -eq 0 ]]; then STATUS=1; fi
+fi
 echo "Run directory: $RUN_DIR"
-for f in "national_importance_quotes.md" "future_endeavors.md" "partial_petition_letter_draft.md" "RUN_SUMMARY.md"; do
-  if [[ -f "$RUN_DIR/$f" ]]; then echo "  ✓ $f"; else echo "  ✗ $f  (missing)"; fi
+for f in "petitioner_profile.md" "national_importance_quotes.md" "future_endeavors.md" "partial_petition_letter_draft.md" "RUN_SUMMARY.md"; do
+  if [[ -f "$RUN_DIR/$f" ]]; then echo "  • $f (present; see validation results above)"; else echo "  ✗ $f  (missing)"; fi
 done
 if [[ -d "$RUN_DIR/federal_documents" ]]; then
   n=$(find "$RUN_DIR/federal_documents" -type f \( -iname '*.pdf' -o -iname '*.txt' \) 2>/dev/null | wc -l | tr -d ' ')

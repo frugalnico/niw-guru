@@ -7,6 +7,8 @@ All notable changes to niw-guru are documented here. The format is based on
 ## [Unreleased]
 
 ### Fixed
+- Fail incomplete runs when required Markdown outputs or downloaded evidence are missing,
+  empty, or symlinked; preserve model failure codes. Completion checks are structural only.
 - Require full normalized quotes on whole-word boundaries; reject prefix-only matches and
   output from failed PDF extraction.
 - Validate canonical source/output paths before writing, reject traversal and pre-existing
@@ -20,8 +22,8 @@ All notable changes to niw-guru are documented here. The format is based on
 
 ### Tests
 - Add isolated launcher and quote-matching contracts using synthetic evidence and fake tools.
-  The remaining incomplete-run bug is an explicit expected failure, with a strict mode
-  for fixes. Path-safety and full-quote contracts now pass.
+  All previously recorded defects now have passing contracts. Add real Poppler integration
+  against a generated synthetic two-page PDF.
 
 ### Added
 - **`partial_petition_letter_draft.md`** — a fourth deliverable produced by the same one command.

@@ -97,3 +97,14 @@ it's a *partial* draft (the substantive argument, not a filing-ready letter), an
   unverifiable items are marked `[VERIFY]`, never invented.
 - **Local by default.** Outputs stay under `output/`. Only the research queries/downloads leave
   your machine.
+
+## Completion checks
+
+After Claude exits, the launcher checks nonempty, non-whitespace regular files for
+`petitioner_profile.md`, `national_importance_quotes.md`, `future_endeavors.md`,
+`partial_petition_letter_draft.md`, and `RUN_SUMMARY.md`. It also requires a nonempty direct
+PDF or TXT download in `federal_documents/`; symlinks do not satisfy these checks. PDFs must
+start with a PDF header. Missing or invalid outputs cause exit status 1 if Claude exited 0;
+otherwise Claude's original failure status is retained. Partial artifacts remain for inspection.
+These checks establish structural completeness, not factual correctness, PDF integrity, or
+legal adequacy. They do not sandbox the model or prevent concurrent filesystem changes.

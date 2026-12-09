@@ -31,30 +31,18 @@ tests/run-tests.sh
 
 Skips never fail the suite; only real failures return a non-zero exit code.
 
-## Known-defect regressions
+## Completion and PDF regressions
 
-Path safety now has passing regression coverage for overlap, traversal, symlinks, existing
-runs, relative paths, missing arguments, and required pipeline files. Python 3.8+ is also a
-runtime requirement for the launcher's path validation helper.
+All previously recorded expected failures now have passing regression coverage. The launcher
+requires non-whitespace content in five Markdown outputs, including the intermediate profile,
+and at least one nonempty direct PDF/TXT download. Linked outputs do not count. A PDF header
+check rejects obvious non-PDF downloads; this does not certify PDF integrity, factual accuracy,
+source authority, or legal quality. Claude's nonzero status is preserved even with complete files.
 
-`test_regressions.py` records one outstanding bug as `expected failure` results:
-
-- A successful model process with missing deliverables still returns success.
-
-Full-quote matching now rejects altered endings, partial-word matches, punctuation-only
-queries, and text emitted by failed extraction. Normalized case, whitespace, and punctuation
-remain supported; this is a locator, not verbatim quotation certification.
-
-These results are **not passes** and do not mean the bugs are fixed. To run all contracts as
-ordinary failing tests while implementing fixes:
-
-```bash
-NIW_STRICT_REGRESSIONS=1 python3 tests/test_regressions.py
-```
-
-The normal suite reports expected failures explicitly. An unexpected success also fails the
-suite: once a fix lands, remove that test's `@known_defect` decorator to make it a permanent
-passing regression test. Keep the positive control tests passing when changing the fixtures.
+`test_pdf_integration.py` generates a synthetic two-page PDF with no extra Python dependencies
+and exercises real Poppler extraction: page numbering, line wrapping, normalization, altered
+endings, partial words, cross-page nonmatches, and malformed PDFs. Poppler is required; otherwise
+this integration test explicitly skips. No real case data or model calls are involved.
 
 ## Not covered here
 
