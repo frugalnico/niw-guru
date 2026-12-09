@@ -13,12 +13,25 @@ as `NIW_GURU_HOME`. At run time it:
 1. Resolves the project root from the baked `NIW_GURU_HOME` (falling back to its own location, or
    an explicit `NIW_GURU_HOME` env override).
 2. Pre-flight checks: `claude` is installed, the source dir exists and is non-empty, PDF tools present.
-3. Computes the run directory `output/<run-name>/` and writes `.niw-run.env` with the resolved paths.
+3. Uses Python 3.8+ to resolve output paths relative to the invoking directory, reject source/run
+   overlap and invalid names, and reject existing run paths (including dangling symlinks).
+   Required skill files and the executable intake scanner must be installed for actual runs.
+   It reserves a new run directory exclusively and writes `.niw-run.env` with absolute paths.
 4. Invokes `claude -p` from the project root with the orchestrator prompt, adding the source and
    run directories with `--add-dir` so they're reachable.
 5. Prints which deliverables were produced.
 
 ## Permission model
+
+The launcher validates paths before writing, including on dry-runs. Output directories inside
+the source are rejected even through symlink aliases. Run names must be one directory component,
+and existing runs cannot be overwritten or resumed; choose a new name. Safe output-directory
+symlinks are resolved to their physical destination. Dry-runs require Python but neither Claude
+nor installed upstream skills, and create no output.
+
+These checks prevent configuration mistakes and existing symlink escapes. They do not defend
+against another process maliciously changing directories during execution, and do not enforce
+read-only filesystem access for Claude. A separate execution sandbox is needed for that boundary.
 
 A full run uses web search, web fetch, file writes, and shell commands (downloads, PDF tools).
 For that to run unattended, the tools must be pre-approved:
@@ -84,3 +97,14 @@ it's a *partial* draft (the substantive argument, not a filing-ready letter), an
   unverifiable items are marked `[VERIFY]`, never invented.
 - **Local by default.** Outputs stay under `output/`. Only the research queries/downloads leave
   your machine.
+
+## Completion checks
+
+After Claude exits, the launcher checks nonempty, non-whitespace regular files for
+`petitioner_profile.md`, `national_importance_quotes.md`, `future_endeavors.md`,
+`partial_petition_letter_draft.md`, and `RUN_SUMMARY.md`. It also requires a nonempty direct
+PDF or TXT download in `federal_documents/`; symlinks do not satisfy these checks. PDFs must
+start with a PDF header. Missing or invalid outputs cause exit status 1 if Claude exited 0;
+otherwise Claude's original failure status is retained. Partial artifacts remain for inspection.
+These checks establish structural completeness, not factual correctness, PDF integrity, or
+legal adequacy. They do not sandbox the model or prevent concurrent filesystem changes.

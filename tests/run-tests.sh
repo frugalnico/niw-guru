@@ -14,7 +14,7 @@
 set -uo pipefail
 
 ROOT="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." >/dev/null 2>&1 && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 
 # Ensure helper scripts are executable (a fresh checkout in CI may not preserve exec bits yet).
 chmod +x .claude/skills/*/scripts/*.sh 2>/dev/null || true
@@ -95,6 +95,27 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+section "Isolated launcher regressions (Python 3)"
+if command -v python3 >/dev/null 2>&1; then
+  if python3 tests/test_regressions.py; then
+    pass "isolated regressions"
+  else
+    fail "isolated regressions"
+  fi
+else
+  fail "python3 is required for isolated regressions"
+fi
+
+# ---------------------------------------------------------------------------
+section "Real PDF quote integration"
+if ! command -v pdftotext >/dev/null 2>&1 || ! command -v pdfinfo >/dev/null 2>&1; then
+  skip "Poppler required for synthetic PDF integration"
+elif python3 tests/test_pdf_integration.py; then
+  pass "synthetic PDF quote integration"
+else
+  fail "synthetic PDF quote integration"
+fi
+
 section "pdf-locate-quote.sh guards"
 if command -v pdftotext >/dev/null 2>&1; then
   out="$("$LOCATE" README.md "anything" 2>/dev/null)"

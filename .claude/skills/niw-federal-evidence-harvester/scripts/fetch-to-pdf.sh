@@ -32,7 +32,7 @@ esac
 
 UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
-is_pdf() { [[ -s "$1" ]] && head -c 5 "$1" 2>/dev/null | grep -q '%PDF'; }
+is_pdf() { [[ -s "$1" ]] && head -c 5 "$1" 2>/dev/null | grep '%PDF' >/dev/null; }
 
 emit() { echo "STATUS=$1 FILE=$2"; exit 0; }
 
